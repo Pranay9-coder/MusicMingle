@@ -30,6 +30,7 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [status, setStatus] = useState("Disconnected");
+  const [needsUserStart, setNeedsUserStart] = useState(false);
 
   const playerRef = useRef(null);
   const playerHostRef = useRef(null);
@@ -166,6 +167,10 @@ export default function App() {
             }
 
             if (event.data === PLAYER_STATE.PLAYING) {
+              setNeedsUserStart(false);
+            }
+
+            if (event.data === PLAYER_STATE.PLAYING) {
               const time = playerRef.current.getCurrentTime?.() ?? 0;
               socket.emit("room:play", { roomId, currentTime: time });
             }
@@ -214,6 +219,12 @@ export default function App() {
       player.pauseVideo();
     } else {
       player.playVideo();
+      setTimeout(() => {
+        const playerState = player.getPlayerState?.();
+        if (playerState !== PLAYER_STATE.PLAYING) {
+          setNeedsUserStart(true);
+        }
+      }, 500);
     }
 
     setTimeout(() => {
@@ -275,6 +286,7 @@ export default function App() {
     playerRef.current.playVideo();
     const time = playerRef.current.getCurrentTime?.() ?? 0;
     socket.emit("room:play", { roomId, currentTime: time });
+    setNeedsUserStart(false);
     setTimeout(() => {
       suppressEventsRef.current = false;
     }, 200);
@@ -300,6 +312,18 @@ export default function App() {
     suppressEventsRef.current = true;
     playerRef.current.seekTo(nextTime, true);
     socket.emit("room:seek", { roomId, currentTime: nextTime });
+    setTimeout(() => {
+      suppressEventsRef.current = false;
+    }, 200);
+  }
+
+  function handleEnableAudio() {
+    if (!playerRef.current) {
+      return;
+    }
+    suppressEventsRef.current = true;
+    playerRef.current.playVideo();
+    setNeedsUserStart(false);
     setTimeout(() => {
       suppressEventsRef.current = false;
     }, 200);
@@ -438,10 +462,28 @@ export default function App() {
 
           <div className="flex flex-col gap-4">
             <div className="rounded-3xl border border-slate-800 bg-slate-950/60 p-4 shadow-glow">
-              <div
-                ref={playerHostRef}
-                className="aspect-video w-full overflow-hidden rounded-2xl bg-slate-900"
-              />
+              <div className="relative">
+                <div
+                  ref={playerHostRef}
+                  className="aspect-video w-full overflow-hidden rounded-2xl bg-slate-900"
+                />
+                {needsUserStart && (
+                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-slate-950/80 text-center">
+                    <div className="flex flex-col items-center gap-3 px-6">
+                      <p className="text-sm text-slate-200">
+                        Click to enable audio and sync playback.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleEnableAudio}
+                        className="rounded-full bg-emerald-400 px-5 py-2 text-sm font-semibold text-slate-900 transition hover:bg-emerald-300"
+                      >
+                        Enable Audio
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="rounded-3xl border border-slate-800 bg-slate-950/60 p-4 text-sm text-slate-400">
               <p className="text-slate-200">Live Sync Tips</p>
